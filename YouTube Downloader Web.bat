@@ -36,7 +36,7 @@ if errorlevel 1 (
 
 :: Start the server in a new window
 echo Starting YouTube Downloader server...
-start "" "YouTube Downloader Server" "%PY_CMD%" web_downloader.py --host 127.0.0.1 --port 5000
+start "YouTube Downloader Server" "%PY_CMD%" web_downloader.py --host 127.0.0.1 --port 5000
 
 :: Wait for the server to come up
 echo Waiting for server to start...
