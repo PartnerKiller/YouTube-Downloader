@@ -829,54 +829,58 @@ def index():
 
 @app.route("/api/download", methods=["POST"])
 def api_download():
-    data = request.get_json(force=True) or {}
-    url = data.get("url", "").strip()
-    if not url:
-        return jsonify({"error": "URL is required"}), 400
-    if not _URL_RE.match(url):
-        return jsonify({"error": "Invalid URL"}), 400
+    try:
+        data = request.get_json(force=True) or {}
+        url = data.get("url", "").strip()
+        if not url:
+            return jsonify({"error": "URL is required"}), 400
+        if not _URL_RE.match(url):
+            return jsonify({"error": "Invalid URL"}), 400
 
-    job_id = str(uuid.uuid4())
-    output_dir = Path(data.get("output") or load_settings().get("output_dir", str(DEFAULT_DOWNLOADS_DIR)))
+        job_id = str(uuid.uuid4())
+        output_dir = Path(data.get("output") or load_settings().get("output_dir", str(DEFAULT_DOWNLOADS_DIR)))
 
-    with JOBS_LOCK:
-        JOBS[job_id] = {
-            "job_id": job_id,
-            "url": url,
-            "quality": data.get("quality", "best"),
-            "playlist": data.get("playlist", False),
-            "embed_metadata": data.get("embed_metadata", False),
-            "subtitles": data.get("subtitles", False),
-            "resume": data.get("resume", True),
-            "created_at": datetime.now().isoformat(),
-            "status": "queued",
-            "progress": {},
-        }
+        with JOBS_LOCK:
+            JOBS[job_id] = {
+                "job_id": job_id,
+                "url": url,
+                "quality": data.get("quality", "best"),
+                "playlist": data.get("playlist", False),
+                "embed_metadata": data.get("embed_metadata", False),
+                "subtitles": data.get("subtitles", False),
+                "resume": data.get("resume", True),
+                "created_at": datetime.now().isoformat(),
+                "status": "queued",
+                "progress": {},
+            }
 
-    thread = threading.Thread(
-        target=_run_download,
-        args=(
-            job_id,
-            url,
-            data.get("quality", "best"),
-            output_dir,
-            data.get("playlist", False),
-            data.get("embed_metadata", False),
-            data.get("subtitles", False),
-            data.get("subs_lang", "en"),
-            data.get("cookies"),
-            data.get("cookies_from_browser"),
-            data.get("rate_limit"),
-            data.get("max_filesize"),
-            data.get("outtmpl"),
-            data.get("dry_run", False),
-            data.get("resume", True),
-        ),
-        daemon=True,
-    )
-    thread.start()
+        thread = threading.Thread(
+            target=_run_download,
+            args=(
+                job_id,
+                url,
+                data.get("quality", "best"),
+                output_dir,
+                data.get("playlist", False),
+                data.get("embed_metadata", False),
+                data.get("subtitles", False),
+                data.get("subs_lang", "en"),
+                data.get("cookies"),
+                data.get("cookies_from_browser"),
+                data.get("rate_limit"),
+                data.get("max_filesize"),
+                data.get("outtmpl"),
+                data.get("dry_run", False),
+                data.get("resume", True),
+            ),
+            daemon=True,
+        )
+        thread.start()
 
-    return jsonify({"job_id": job_id})
+        return jsonify({"job_id": job_id})
+    except Exception as exc:  # noqa: BLE001
+        log.exception("api_download failed")
+        return jsonify({"error": str(exc)}), 500
 
 
 @app.route("/api/job/<job_id>")
@@ -902,36 +906,44 @@ def api_delete_job(job_id):
 
 @app.route("/api/jobs", methods=["GET", "DELETE"])
 def api_jobs():
-    if request.method == "DELETE":
+    try:
+        if request.method == "DELETE":
+            with JOBS_LOCK:
+                JOBS.clear()
+            save_history([])
+            return jsonify({"ok": True})
         with JOBS_LOCK:
-            JOBS.clear()
-        save_history([])
-        return jsonify({"ok": True})
-    with JOBS_LOCK:
-        jobs = sorted(JOBS.values(), key=lambda j: j.get("created_at", ""), reverse=True)
-    return jsonify(jobs)
+            jobs = sorted(JOBS.values(), key=lambda j: j.get("created_at", ""), reverse=True)
+        return jsonify(jobs)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("api_jobs failed")
+        return jsonify({"error": str(exc)}), 500
 
 
 @app.route("/api/settings", methods=["GET", "POST"])
 def api_settings():
-    if request.method == "POST":
-        data = request.get_json(force=True) or {}
-        settings = load_settings()
-        settings.update(data)
-        save_settings(settings)
-        return jsonify({"ok": True})
-    return jsonify(load_settings())
+    try:
+        if request.method == "POST":
+            data = request.get_json(force=True) or {}
+            settings = load_settings()
+            settings.update(data)
+            save_settings(settings)
+            return jsonify({"ok": True})
+        return jsonify(load_settings())
+    except Exception as exc:  # noqa: BLE001
+        log.exception("api_settings failed")
+        return jsonify({"error": str(exc)}), 500
 
 
 @app.route("/api/open-folder")
 def api_open_folder():
-    folder = request.args.get("path")
-    if not folder:
-        return jsonify({"error": "path required"}), 400
-    path = Path(folder)
-    if not path.exists():
-        return jsonify({"error": "folder not found"}), 404
     try:
+        folder = request.args.get("path")
+        if not folder:
+            return jsonify({"error": "path required"}), 400
+        path = Path(folder)
+        if not path.exists():
+            return jsonify({"error": "folder not found"}), 404
         if sys.platform == "win32":
             os.startfile(str(path))  # type: ignore[attr-defined]
         elif sys.platform == "darwin":
@@ -940,6 +952,7 @@ def api_open_folder():
             subprocess.Popen(["xdg-open", str(path)])
         return jsonify({"ok": True})
     except Exception as exc:  # noqa: BLE001
+        log.exception("api_open_folder failed")
         return jsonify({"error": str(exc)}), 500
 
 
@@ -1019,6 +1032,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
