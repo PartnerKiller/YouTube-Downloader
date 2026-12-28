@@ -637,35 +637,49 @@ HTML_TEMPLATE = """
 
   document.getElementById('downloadForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const form = new FormData(e.target);
-    const data = {
-      url: form.get('url'),
-      quality: document.getElementById('quality').value,
-      playlist: form.get('playlist') === 'on',
-      embed_metadata: form.get('embed_metadata') === 'on',
-      subtitles: form.get('subtitles') === 'on',
-      resume: form.get('resume') === 'on',
-      output: document.getElementById('output').value,
-      dry_run: form.get('dry_run') === 'on',
-    };
+    try {
+      const form = new FormData(e.target);
+      const data = {
+        url: form.get('url'),
+        quality: document.getElementById('quality').value,
+        playlist: form.get('playlist') === 'on',
+        embed_metadata: form.get('embed_metadata') === 'on',
+        subtitles: form.get('subtitles') === 'on',
+        resume: form.get('resume') === 'on',
+        output: document.getElementById('output').value,
+        dry_run: form.get('dry_run') === 'on',
+      };
 
-    const res = await fetch('/api/download', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    if (!res.ok || json.error) {
-      alert(json.error || 'Failed to start download');
-      return;
+      console.log('Sending download request:', data);
+
+      const res = await fetch('/api/download', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data),
+      });
+      console.log('Response status:', res.status);
+
+      const json = await res.json();
+      console.log('Response JSON:', json);
+
+      if (!res.ok || json.error) {
+        alert(json.error || 'Failed to start download');
+        return;
+      }
+      currentJobId = json.job_id;
+      document.getElementById('progressCard').classList.remove('hidden');
+      document.getElementById('downloadLink').classList.add('hidden');
+      document.getElementById('statusText').textContent = 'Starting...';
+      document.getElementById('statusText').className = 'status info';
+      pollInterval = setInterval(pollJob, 1000);
+      pollJob();
+    } catch (err) {
+      console.error('Download error:', err);
+      const el = document.getElementById('errorDisplay');
+      el.innerHTML = '<strong>Frontend error:</strong> ' + err.message;
+      el.style.display = 'block';
+      alert('Error: ' + err.message);
     }
-    currentJobId = json.job_id;
-    document.getElementById('progressCard').classList.remove('hidden');
-    document.getElementById('downloadLink').classList.add('hidden');
-    document.getElementById('statusText').textContent = 'Starting...';
-    document.getElementById('statusText').className = 'status info';
-    pollInterval = setInterval(pollJob, 1000);
-    pollJob();
   });
 
   async function pollJob() {
@@ -1005,5 +1019,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
