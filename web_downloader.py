@@ -663,6 +663,9 @@ HTML_TEMPLATE = """
       console.log('Response JSON:', json);
 
       if (!res.ok || json.error) {
+        const el = document.getElementById('errorDisplay');
+        el.innerHTML = '<strong>Server error:</strong> ' + (json.error || 'Failed to start download');
+        el.style.display = 'block';
         alert(json.error || 'Failed to start download');
         return;
       }
@@ -1032,6 +1035,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
