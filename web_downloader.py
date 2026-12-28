@@ -958,14 +958,12 @@ def main():
         for entry in load_history():
             JOBS[entry["job_id"]] = entry
 
-    # Auto-open browser after the server starts
-    def open_browser():
-        webbrowser.open(f"http://{args.host}:{args.port}/")
-
-    threading.Timer(1.5, open_browser).start()
+    # Auto-open browser is handled by the .bat launcher on Windows.
+    # If running manually, open http://127.0.0.1:5000 in your browser.
 
     app.run(host=args.host, port=args.port, debug=args.debug)
 
 
 if __name__ == "__main__":
     main()
+
