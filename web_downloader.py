@@ -67,6 +67,7 @@ JOBS_LOCK = threading.Lock()
 APP_DIR = Path(__file__).resolve().parent
 SETTINGS_FILE = APP_DIR / "settings.json"
 HISTORY_FILE = APP_DIR / "history.json"
+ERROR_LOG_FILE = APP_DIR / "download_errors.log"
 MAX_HISTORY = 500
 
 # Default output folder (Windows-friendly: %USERPROFILE%\Downloads\YouTube)
@@ -406,10 +407,18 @@ def _run_download(
                 JOBS[job_id]["output_dir"] = str(output_dir.resolve())
 
     except Exception as exc:  # noqa: BLE001
-        log.exception("Download job %s failed", job_id)
+        error_msg = str(exc)
+        log.exception("Download job %s failed: %s", job_id, error_msg)
+        # Persist error to file so user can see it even if server window closes
+        try:
+            ERROR_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+            with open(ERROR_LOG_FILE, "a", encoding="utf-8") as f:
+                f.write(f"[{datetime.now().isoformat()}] Job {job_id}: {error_msg}\n")
+        except OSError:
+            pass
         with JOBS_LOCK:
             JOBS[job_id]["status"] = "failed"
-            JOBS[job_id]["error"] = str(exc)
+            JOBS[job_id]["error"] = error_msg
 
 
 # ---------------------------------------------------------------------------
@@ -585,6 +594,7 @@ HTML_TEMPLATE = """
     <h2>Download History</h2>
     <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem; align-items:center;">
       <button class="small secondary" onclick="clearHistory()">Clear History</button>
+      <button class="small secondary" onclick="showErrors()" style="background:#856404;color:#fff;">Show Errors</button>
       <span style="margin-left:auto; font-size:0.85rem; color:var(--muted);">{{ history_count }} job(s)</span>
     </div>
     <table id="jobsTable">
@@ -595,6 +605,8 @@ HTML_TEMPLATE = """
 </main>
 
 <div class="toast info" id="toast"></div>
+
+<div id="errorDisplay" style="display:none;background:#fff3cd;border:1px:#ffc107;color:#856404;padding:1rem;border-radius:6px;margin:1rem;max-height:300px;overflow-y:auto;font-family:monospace;font-size:0.85rem;"></div>
 
 <script>
   let currentJobId = null;
@@ -762,6 +774,19 @@ HTML_TEMPLATE = """
     await fetch('/api/open-folder?path=' + encodeURIComponent(path));
   }
 
+  async function showErrors() {
+    const res = await fetch('/api/errors');
+    const json = await res.json();
+    const el = document.getElementById('errorDisplay');
+    if (json.errors && json.errors.length > 0) {
+      el.innerHTML = '<strong>Recent errors:</strong><br>' + json.errors.map(e => '&gt; ' + e).join('<br>');
+      el.style.display = 'block';
+    } else {
+      el.innerHTML = '<strong>No recent errors.</strong>';
+      el.style.display = 'block';
+    }
+  }
+
   setInterval(loadJobs, 5000);
   loadJobs();
 </script>
@@ -904,6 +929,20 @@ def api_open_folder():
         return jsonify({"error": str(exc)}), 500
 
 
+@app.route("/api/errors")
+def api_errors():
+    """Return recent download errors from the error log file."""
+    errors = []
+    if ERROR_LOG_FILE.exists():
+        try:
+            with open(ERROR_LOG_FILE, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+                errors = [line.strip() for line in lines[-20:] if line.strip()]
+        except OSError:
+            pass
+    return jsonify({"errors": errors})
+
+
 @app.route("/api/update-yt-dlp", methods=["POST"])
 def api_update_yt_dlp():
     success, message = update_yt_dlp()
@@ -966,4 +1005,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
