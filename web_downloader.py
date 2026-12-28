@@ -831,7 +831,7 @@ def index():
 def api_download():
     try:
         data = request.get_json(force=True) or {}
-        url = data.get("url", "").strip()
+        url = (data.get("url") or "").strip()
         if not url:
             return jsonify({"error": "URL is required"}), 400
         if not _URL_RE.match(url):
@@ -1032,6 +1032,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
