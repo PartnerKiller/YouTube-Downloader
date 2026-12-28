@@ -1,1 +1,0 @@
-[2026-12-29T02:47:44.836949] Job d8f66472-71d1-4f34-8d52-d30aa7419b83: FFmpegVideoConvertorPP.__init__() got an unexpected keyword argument 'preferredformat'
