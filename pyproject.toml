@@ -1,0 +1,32 @@
+[project]
+name = "youtube-downloader"
+version = "2.0.0"
+description = "YouTube video/audio downloader with CLI and optional tkinter GUI"
+requires-python = ">=3.10"
+dependencies = [
+    "yt-dlp",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[project.scripts]
+youtube-downloader = "youtube_downloader:main_cli"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["youtube_downloader*"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I"]
+ignore = ["B008"]
