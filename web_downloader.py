@@ -313,7 +313,6 @@ def build_ydl_opts(
         postprocessors.append(
             {
                 "key": "FFmpegVideoConvertor",
-                "preferredformat": "mp4",
             }
         )
 
