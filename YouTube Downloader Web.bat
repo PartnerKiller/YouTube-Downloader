@@ -1,8 +1,8 @@
 @echo off
 :: YouTube Downloader Web - Windows Launcher
-:: Double-click to start the server and open your browser.
+:: Double-click this file to start the server and open your browser.
 
-setlocal enabledelayedexpansion
+setlocal
 
 :: Change to the script's folder
 cd /d "%~dp0"
@@ -24,22 +24,19 @@ if errorlevel 1 (
 
 :: Install dependencies
 echo Installing/updating dependencies...
-%PY_CMD% -m pip install -r requirements.txt >nul 2>&1
-if errorlevel 1 (
-    echo WARNING: pip install may have failed. Continuing anyway...
-)
+"%PY_CMD%" -m pip install -r requirements.txt >nul 2>&1
 
 :: Check ffmpeg (warn only)
-%PY_CMD% -c "import shutil; import sys; sys.exit(0 if shutil.which('ffmpeg') else 1)" >nul 2>&1
+"%PY_CMD%" -c "import shutil; import sys; sys.exit(0 if shutil.which('ffmpeg') else 1)" >nul 2>&1
 if errorlevel 1 (
     echo NOTE: ffmpeg not found on PATH. MP3, metadata, subtitles limited.
     echo       Install from: https://ffmpeg.org/download.html
     echo.
 )
 
-:: Start the server in a new window (so errors are visible)
+:: Start the server in a new window
 echo Starting YouTube Downloader server...
-start "" "YouTube Downloader Server" %PY_CMD% web_downloader.py --host 127.0.0.1 --port 5000
+start "" "YouTube Downloader Server" "%PY_CMD%" web_downloader.py --host 127.0.0.1 --port 5000
 
 :: Wait for the server to come up
 echo Waiting for server to start...
