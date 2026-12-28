@@ -529,7 +529,7 @@ HTML_TEMPLATE = """
     <h2 style="margin-top:0">New Download</h2>
     <form id="downloadForm">
       <label>YouTube URL</label>
-      <input type="text" id="url" placeholder="https://youtu.be/..." required>
+      <input type="text" id="url" name="url" placeholder="https://youtu.be/..." required>
 
       <label>Quality</label>
       <div id="qualityOptions">
@@ -1035,6 +1035,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
